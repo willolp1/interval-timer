@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0a0a0f">
+<title>Timer</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #12121a;
+    --border: #1e1e2e;
+    --accent: #00e5c0;
+    --accent-rest: #7c6af7;
+    --accent2: #ff4f6b;
+    --warn: #ffb340;
+    --text: #e8e8f0;
+    --muted: #555570;
+    --radius: 20px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Barlow', sans-serif;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 20px 40px;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(var(--border) 1px, transparent 1px),
+      linear-gradient(90deg, var(--border) 1px, transparent 1px);
+    background-size: 40px 40px;
+    opacity: 0.4;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .app {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 400px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  header { text-align: center; padding-top: 12px; }
+  header h1 {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 13px;
+    letter-spacing: 6px;
+    color: var(--accent);
+    text-transform: uppercase;
+  }
+
+  .wakelock-badge {
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-top: 6px;
+    min-height: 14px;
+  }
+  .wakelock-badge.active { color: var(--accent); }
+
+  .config {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 22px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .config-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+
+  .field label {
+    display: block;
+    font-size: 11px;
+    letter-spacing: 3px;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+  .field.rest-field label { color: #9d8ffaaa; }
+
+  .time-inputs {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .time-inputs span {
+    font-family: 'Share Tech Mono', monospace;
+    color: var(--muted);
+    font-size: 20px;
+  }
+
+  .num-input {
+    flex: 1;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--text);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 26px;
+    text-align: center;
+    padding: 10px 2px;
+    width: 100%;
+    -webkit-appearance: none;
+    appearance: none;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .num-input:focus { border-color: var(--accent); }
+  .rest-field .num-input:focus { border-color: var(--accent-rest); }
+  .num-input::-webkit-inner-spin-button,
+  .num-input::-webkit-outer-spin-button { -webkit-appearance: none; }
+  .num-input[type=number] { -moz-appearance: textfield; }
+
+  .col-labels {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 5px;
+    padding: 0 2px;
+  }
+  .col-labels span { font-size: 10px; color: var(--muted); letter-spacing: 2px; }
+
+  .cycles-row { display: flex; align-items: center; gap: 12px; }
+
+  .stepper {
+    display: flex;
+    align-items: center;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .stepper button {
+    background: none;
+    border: none;
+    color: var(--accent);
+    font-size: 22px;
+    width: 44px;
+    height: 48px;
+    cursor: pointer;
+    font-family: 'Share Tech Mono', monospace;
+    transition: background 0.15s;
+  }
+  .stepper button:active { background: var(--border); }
+  .stepper .step-val {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 24px;
+    min-width: 52px;
+    text-align: center;
+    color: var(--text);
+  }
+
+  .infinite-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    color: var(--muted);
+    letter-spacing: 1px;
+  }
+
+  .toggle { position: relative; width: 40px; height: 22px; flex-shrink: 0; }
+  .toggle input { opacity: 0; width: 0; height: 0; }
+  .slider {
+    position: absolute; inset: 0;
+    background: var(--border);
+    border-radius: 11px;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  .slider::before {
+    content: '';
+    position: absolute;
+    width: 16px; height: 16px;
+    left: 3px; top: 3px;
+    background: var(--muted);
+    border-radius: 50%;
+    transition: transform 0.2s, background 0.2s;
+  }
+  .toggle input:checked + .slider { background: rgba(0,229,192,0.2); }
+  .toggle input:checked + .slider::before { transform: translateX(18px); background: var(--accent); }
+
+  /* Display */
+  .display {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 28px 22px 24px;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.4s;
+  }
+
+  .display::before {
+    content: '';
+    position: absolute;
+    top: -60px; left: 50%;
+    transform: translateX(-50%);
+    width: 200px; height: 120px;
+    background: radial-gradient(ellipse, rgba(0,229,192,0.08) 0%, transparent 70%);
+    pointer-events: none;
+    transition: background 0.4s;
+  }
+  .display.running::before { background: radial-gradient(ellipse, rgba(0,229,192,0.15) 0%, transparent 70%); }
+  .display.resting::before { background: radial-gradient(ellipse, rgba(124,106,247,0.18) 0%, transparent 70%); }
+  .display.warning::before { background: radial-gradient(ellipse, rgba(255,179,64,0.2) 0%, transparent 70%); }
+  .display.done::before    { background: radial-gradient(ellipse, rgba(255,79,107,0.2) 0%, transparent 70%); }
+
+  .display.resting { border-color: #7c6af755; }
+
+  .phase-label {
+    font-size: 11px;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+    min-height: 14px;
+    color: var(--muted);
+    transition: color 0.3s;
+  }
+  .display.resting .phase-label { color: var(--accent-rest); }
+  .display.running .phase-label { color: var(--accent); }
+
+  .cycle-badge {
+    font-size: 11px;
+    letter-spacing: 3px;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 14px;
+    min-height: 16px;
+  }
+  .cycle-badge span { color: var(--accent); font-family: 'Share Tech Mono', monospace; }
+  .display.resting .cycle-badge span { color: var(--accent-rest); }
+
+  .time-display {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: clamp(64px, 18vw, 96px);
+    letter-spacing: 4px;
+    line-height: 1;
+    color: var(--text);
+    transition: color 0.3s;
+  }
+  .display.warning .time-display { color: var(--warn); }
+  .display.done    .time-display { color: var(--accent2); }
+  .display.resting .time-display { color: var(--accent-rest); }
+
+  .progress-track {
+    margin-top: 20px;
+    height: 3px;
+    background: var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .progress-bar {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 2px;
+    width: 100%;
+    transition: width 0.6s linear, background 0.3s;
+  }
+  .display.warning .progress-bar { background: var(--warn); }
+  .display.done    .progress-bar { background: var(--accent2); width: 0% !important; }
+  .display.resting .progress-bar { background: var(--accent-rest); }
+
+  .status-text {
+    margin-top: 10px;
+    font-size: 11px;
+    letter-spacing: 3px;
+    color: var(--muted);
+    text-transform: uppercase;
+    min-height: 16px;
+  }
+
+  .dots {
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+    margin-top: 14px;
+    flex-wrap: wrap;
+    min-height: 12px;
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--border); transition: background 0.3s; }
+  .dot.done-dot { background: var(--accent); }
+  .dot.active-dot {
+    background: var(--accent);
+    box-shadow: 0 0 6px var(--accent);
+    animation: pulse-dot 1s ease-in-out infinite;
+  }
+  .dot.active-rest-dot {
+    background: var(--accent-rest);
+    box-shadow: 0 0 6px var(--accent-rest);
+    animation: pulse-dot 1s ease-in-out infinite;
+  }
+  @keyframes pulse-dot { 0%,100%{transform:scale(1)} 50%{transform:scale(1.4)} }
+
+  .controls { display: flex; gap: 12px; }
+  .btn {
+    flex: 1;
+    border: none;
+    border-radius: 14px;
+    padding: 18px;
+    font-family: 'Barlow', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: transform 0.1s, opacity 0.2s;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn-primary { background: var(--accent); color: #000; flex: 2; }
+  .btn-secondary { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+  .btn:disabled { opacity: 0.3; cursor: default; }
+
+  @keyframes flash { 0%,100%{opacity:1} 50%{opacity:0.3} }
+  .display.done .time-display { animation: flash 0.6s ease-in-out 3; }
+
+  @keyframes ring-pulse      { 0%{box-shadow:0 0 0 0 rgba(0,229,192,0.15)}   100%{box-shadow:0 0 0 16px rgba(0,229,192,0)} }
+  @keyframes ring-pulse-rest { 0%{box-shadow:0 0 0 0 rgba(124,106,247,0.15)} 100%{box-shadow:0 0 0 16px rgba(124,106,247,0)} }
+  .display.running { animation: ring-pulse 2s ease-out infinite; }
+  .display.resting { animation: ring-pulse-rest 2s ease-out infinite; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header>
+    <h1>⬡ Interval Timer</h1>
+    <div class="wakelock-badge" id="wakelockBadge"></div>
+  </header>
+
+  <div class="config">
+    <div class="config-row">
+      <div class="field">
+        <label>Work Time</label>
+        <div class="time-inputs">
+          <input class="num-input" type="number" id="inputMin" value="1" min="0" max="99">
+          <span>:</span>
+          <input class="num-input" type="number" id="inputSec" value="30" min="0" max="59">
+        </div>
+        <div class="col-labels"><span>MIN</span><span>SEC</span></div>
+      </div>
+      <div class="field rest-field">
+        <label>Rest Time</label>
+        <div class="time-inputs">
+          <input class="num-input" type="number" id="restMin" value="0" min="0" max="99">
+          <span>:</span>
+          <input class="num-input" type="number" id="restSec" value="30" min="0" max="59">
+        </div>
+        <div class="col-labels"><span>MIN</span><span>SEC</span></div>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Cycles</label>
+      <div class="cycles-row">
+        <div class="stepper">
+          <button onclick="changeCycles(-1)">−</button>
+          <div class="step-val" id="cycleVal">3</div>
+          <button onclick="changeCycles(1)">+</button>
+        </div>
+        <label class="infinite-row">
+          <label class="toggle">
+            <input type="checkbox" id="infiniteToggle" onchange="toggleInfinite()">
+            <span class="slider"></span>
+          </label>
+          Repeat forever
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <div class="display" id="display">
+    <div class="phase-label" id="phaseLabel">&nbsp;</div>
+    <div class="cycle-badge" id="cycleBadge">&nbsp;</div>
+    <div class="time-display" id="timeDisplay">--:--</div>
+    <div class="progress-track">
+      <div class="progress-bar" id="progressBar"></div>
+    </div>
+    <div class="status-text" id="statusText">Set your timer above</div>
+    <div class="dots" id="dots"></div>
+  </div>
+
+  <div class="controls">
+    <button class="btn btn-secondary" onclick="resetTimer()">Reset</button>
+    <button class="btn btn-primary" id="startBtn" onclick="toggleTimer()">Start</button>
+  </div>
+
+</div>
+<script>
+  // ── State ─────────────────────────────────────────────────────────────────
+  let workSeconds  = 0;
+  let restSeconds  = 0;
+  let totalSeconds = 0;
+  let remaining    = 0;
+  let currentCycle = 0;
+  let totalCycles  = 3;
+  let infinite     = false;
+  let running      = false;
+  let isResting    = false;
+  let interval     = null;
+
+  // ── Wake Lock ─────────────────────────────────────────────────────────────
+  let wakeLock = null;
+
+  async function requestWakeLock() {
+    if (!('wakeLock' in navigator)) return;
+    try {
+      wakeLock = await navigator.wakeLock.request('screen');
+      setBadge('⬤ Screen stay-on active', true);
+      wakeLock.addEventListener('release', () => {
+        setBadge('Screen lock re-enabled', false);
+        wakeLock = null;
+      });
+    } catch(e) { setBadge('', false); }
+  }
+
+  function releaseWakeLock() {
+    if (wakeLock) { wakeLock.release(); wakeLock = null; }
+    setBadge('', false);
+  }
+
+  function setBadge(txt, active) {
+    const el = document.getElementById('wakelockBadge');
+    el.textContent = txt;
+    el.className = 'wakelock-badge' + (active ? ' active' : '');
+  }
+
+  // Re-acquire if tab comes back into view while running
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && running) requestWakeLock();
+  });
+
+  // ── Audio ─────────────────────────────────────────────────────────────────
+  let audioCtx      = null;
+  let audioUnlocked = false;
+
+  function ensureAudio() {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    if (!audioUnlocked) {
+      const buf = audioCtx.createBuffer(1, 1, 22050);
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      src.connect(audioCtx.destination);
+      src.start(0);
+      audioUnlocked = true;
+    }
+  }
+
+  function tone(freq, offset, dur, gain, type = 'sine') {
+    if (!audioCtx) return;
+    try {
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const vol = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now + offset);
+      vol.gain.setValueAtTime(0, now + offset);
+      vol.gain.linearRampToValueAtTime(gain, now + offset + 0.01);
+      vol.gain.exponentialRampToValueAtTime(0.001, now + offset + dur);
+      osc.connect(vol); vol.connect(audioCtx.destination);
+      osc.start(now + offset);
+      osc.stop(now + offset + dur + 0.02);
+    } catch(e) {}
+  }
+
+  const playCountdownBeep = () => tone(700, 0, 0.08, 0.6, 'square');
+
+  function playWorkEnd() {
+    tone(784, 0.00, 0.18, 0.8);
+    tone(659, 0.20, 0.18, 0.8);
+    tone(523, 0.40, 0.28, 0.9);
+  }
+
+  function playRestEnd() {
+    tone(523, 0.00, 0.15, 0.8);
+    tone(659, 0.18, 0.15, 0.8);
+    tone(784, 0.36, 0.22, 0.9);
+  }
+
+  function playAllDone() {
+    tone(523,  0.00, 0.15, 0.8);
+    tone(659,  0.18, 0.15, 0.8);
+    tone(784,  0.36, 0.15, 0.8);
+    tone(1047, 0.55, 0.40, 0.9);
+  }
+
+  // ── Helpers ───────────────────────────────────────────────────────────────
+  const pad = n => String(n).padStart(2,'0');
+  const fmt = s => `${pad(Math.floor(s/60))}:${pad(s%60)}`;
+
+  const getWorkSecs = () =>
+    (parseInt(document.getElementById('inputMin').value)||0)*60 +
+    (parseInt(document.getElementById('inputSec').value)||0);
+
+  const getRestSecs = () =>
+    (parseInt(document.getElementById('restMin').value)||0)*60 +
+    (parseInt(document.getElementById('restSec').value)||0);
+
+  function updateDots() {
+    const el = document.getElementById('dots');
+    const n  = infinite ? 0 : totalCycles;
+    if (!n || n > 20) { el.innerHTML = ''; return; }
+    el.innerHTML = Array.from({length: n}, (_,i) => {
+      if (i < currentCycle)                               return '<div class="dot done-dot"></div>';
+      if (i === currentCycle && running && isResting)     return '<div class="dot active-rest-dot"></div>';
+      if (i === currentCycle && running)                  return '<div class="dot active-dot"></div>';
+      return '<div class="dot"></div>';
+    }).join('');
+  }
+
+  function updateDisplay() {
+    const disp = document.getElementById('display');
+    document.getElementById('timeDisplay').textContent = fmt(remaining);
+    document.getElementById('progressBar').style.width =
+      (totalSeconds > 0 ? (remaining / totalSeconds) * 100 : 100) + '%';
+
+    // Phase label
+    const pl = document.getElementById('phaseLabel');
+    pl.textContent = running ? (isResting ? 'Rest' : 'Work') : '';
+    pl.innerHTML   = pl.textContent || '&nbsp;';
+
+    // Classes
+    disp.className = 'display';
+    if (running && isResting) {
+      disp.classList.add('resting');
+    } else if (running) {
+      disp.classList.add('running');
+      if (remaining <= 5 && remaining > 0) disp.classList.add('warning');
+    }
+
+    // Cycle badge
+    const cb  = document.getElementById('cycleBadge');
+    const num = currentCycle + 1;
+    if (running || currentCycle > 0) {
+      cb.innerHTML = infinite
+        ? `Cycle <span>${num}</span>`
+        : `Cycle <span>${num}</span> of <span>${totalCycles}</span>`;
+    } else {
+      cb.innerHTML = '&nbsp;';
+    }
+
+    // Status text
+    const st = document.getElementById('statusText');
+    if (!running && currentCycle === 0 && remaining === 0) st.textContent = 'Set your timer above';
+    else if (running && isResting)  st.textContent = 'Rest';
+    else if (running)               st.textContent = remaining <= 5 ? '· · ·' : 'Running';
+    else                            st.textContent = 'Paused';
+
+    updateDots();
+  }
+
+  // ── Timer engine ──────────────────────────────────────────────────────────
+
+  function tick(onEnd) {
+    interval = setInterval(() => {
+      remaining--;
+      updateDisplay();
+      if (remaining <= 3 && remaining > 0) playCountdownBeep();
+      if (remaining <= 0) { clearInterval(interval); interval = null; onEnd(); }
+    }, 1000);
+  }
+
+  function startWorkPhase() {
+    isResting    = false;
+    totalSeconds = workSeconds;
+    remaining    = workSeconds;
+    running      = true;
+    document.getElementById('startBtn').textContent = 'Pause';
+    updateDisplay();
+    tick(() => {
+      playWorkEnd();
+      const isLast = !infinite && (currentCycle + 1 >= totalCycles);
+      if (restSeconds > 0)          setTimeout(() => startRestPhase(isLast), 500);
+      else if (isLast)              setTimeout(() => finishAll(), 500);
+      else { currentCycle++;        setTimeout(() => startWorkPhase(), 500); }
+    });
+  }
+
+  function startRestPhase(isLast) {
+    isResting    = true;
+    totalSeconds = restSeconds;
+    remaining    = restSeconds;
+    updateDisplay();
+    tick(() => {
+      playRestEnd();
+      if (isLast)          setTimeout(() => finishAll(), 500);
+      else { currentCycle++; setTimeout(() => startWorkPhase(), 500); }
+    });
+  }
+
+  function finishAll() {
+    running = false; isResting = false;
+    releaseWakeLock();
+    document.getElementById('display').className       = 'display done';
+    document.getElementById('timeDisplay').textContent = '00:00';
+    document.getElementById('progressBar').style.width = '0%';
+    document.getElementById('statusText').textContent  = 'Complete!';
+    document.getElementById('cycleBadge').innerHTML    = '&nbsp;';
+    document.getElementById('phaseLabel').innerHTML    = '&nbsp;';
+    document.getElementById('startBtn').textContent    = 'Start';
+    currentCycle = 0;
+    updateDots();
+    playAllDone();
+  }
+
+  // ── Controls ──────────────────────────────────────────────────────────────
+
+  function toggleTimer() {
+    ensureAudio();
+
+    if (running) {
+      clearInterval(interval); interval = null;
+      running = false;
+      releaseWakeLock();
+      document.getElementById('startBtn').textContent = 'Resume';
+      document.getElementById('display').classList.remove('running','resting','warning');
+      updateDisplay();
+      return;
+    }
+
+    workSeconds = getWorkSecs();
+    restSeconds = getRestSecs();
+    if (workSeconds === 0) return;
+    totalCycles = infinite ? Infinity : (parseInt(document.getElementById('cycleVal').textContent) || 1);
+
+    requestWakeLock();
+
+    if (remaining > 0) {
+      // Resume from pause mid-phase
+      running = true;
+      document.getElementById('startBtn').textContent = 'Pause';
+      updateDisplay();
+      tick(() => {
+        const isLast = !infinite && (currentCycle + 1 >= totalCycles);
+        if (isResting) {
+          playRestEnd();
+          if (isLast) setTimeout(() => finishAll(), 500);
+          else { currentCycle++; setTimeout(() => startWorkPhase(), 500); }
+        } else {
+          playWorkEnd();
+          if (restSeconds > 0)   setTimeout(() => startRestPhase(isLast), 500);
+          else if (isLast)       setTimeout(() => finishAll(), 500);
+          else { currentCycle++; setTimeout(() => startWorkPhase(), 500); }
+        }
+      });
+    } else {
+      currentCycle = 0;
+      startWorkPhase();
+    }
+  }
+
+  function resetTimer() {
+    clearInterval(interval); interval = null;
+    running = false; isResting = false; remaining = 0; currentCycle = 0;
+    releaseWakeLock();
+    document.getElementById('startBtn').textContent     = 'Start';
+    document.getElementById('display').className        = 'display';
+    document.getElementById('timeDisplay').textContent  = '--:--';
+    document.getElementById('progressBar').style.width  = '100%';
+    document.getElementById('statusText').textContent   = 'Set your timer above';
+    document.getElementById('cycleBadge').innerHTML     = '&nbsp;';
+    document.getElementById('phaseLabel').innerHTML     = '&nbsp;';
+    updateDots();
+  }
+
+  function changeCycles(delta) {
+    const el  = document.getElementById('cycleVal');
+    let val   = parseInt(el.textContent) + delta;
+    if (val < 1)  val = 1;
+    if (val > 99) val = 99;
+    el.textContent = val;
+    totalCycles    = val;
+    updateDots();
+  }
+
+  function toggleInfinite() {
+    infinite = document.getElementById('infiniteToggle').checked;
+    document.getElementById('cycleVal').style.opacity = infinite ? '0.3' : '1';
+    document.querySelectorAll('.stepper button').forEach(b => b.disabled = infinite);
+    updateDots();
+  }
+
+  ['inputMin','inputSec','restMin','restSec'].forEach(id => {
+    const max = id.includes('Sec') ? 59 : 99;
+    document.getElementById(id).addEventListener('blur', function() {
+      let v = parseInt(this.value);
+      if (isNaN(v) || v < 0) v = 0;
+      if (v > max) v = max;
+      this.value = v;
+    });
+  });
+
+  updateDots();
+</script>
+</body>
+</html>
